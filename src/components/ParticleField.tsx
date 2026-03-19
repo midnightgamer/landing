@@ -5,14 +5,17 @@ import * as THREE from 'three'
 import { gsap } from '@/lib/gsap'
 
 /**
- * Acoustic wave landscape.
+ * "Sound Absorption" — product-narrative particle system.
  *
- * 80×80 grid in the XZ plane, each particle displaced vertically (Y) by two
- * interfering plane waves. Camera sits above + in front so you look across
- * the field at a ~25° angle — waves are directly visible as rolling ridges,
- * not just size hints. Gold at crests, dark at troughs.
+ * Three sound sources on the left fire concentric ring-waves of particles.
+ * A thin absorption panel sits at PANEL_X. Particles that cross it
+ * rapidly decelerate, shift warm-white → gold, and vanish.
  *
- * Mouse moves the camera laterally for a parallax feel.
+ * LEFT  = chaotic noise rings (raw sound)
+ * PANEL = the HertzOff surface (thin glowing line)
+ * RIGHT = silence (product image sits here, clean)
+ *
+ * Additive blending: overlapping rings glow brighter naturally.
  */
 export default function ParticleField() {
   const mountRef = useRef<HTMLDivElement>(null)
@@ -24,165 +27,195 @@ export default function ParticleField() {
     const W = el.clientWidth
     const H = el.clientHeight
 
-    // ── Renderer ────────────────────────────────────────────────────────────
     const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: false })
     renderer.setSize(W, H)
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
     renderer.setClearColor(0x000000, 0)
     el.appendChild(renderer.domElement)
 
-    // ── Camera — elevated + tilted so the wave field recedes to horizon ──────
-    const camera = new THREE.PerspectiveCamera(58, W / H, 0.1, 200)
-    camera.position.set(0, 6, 14)
-    camera.lookAt(0, 0, -4)
-
+    const camera = new THREE.PerspectiveCamera(60, W / H, 0.1, 100)
+    camera.position.set(0, 0, 8)
     const scene = new THREE.Scene()
 
-    // ── Particle grid in XZ plane ────────────────────────────────────────────
-    const COLS = 80
-    const ROWS = 80
-    const COUNT = COLS * ROWS       // 6 400
-    const GAP   = 0.26              // world-unit spacing → 80 × 0.26 ≈ 20.8 wide
+    // World extents at z = 0
+    const halfH = 8 * Math.tan((60 / 2) * (Math.PI / 180))
+    const halfW = halfH * (W / H)
 
-    const pos   = new Float32Array(COUNT * 3)
-    const baseX = new Float32Array(COUNT)
-    const baseZ = new Float32Array(COUNT)
+    const PANEL_X = halfW * 0.1
 
-    for (let c = 0; c < COLS; c++) {
-      for (let r = 0; r < ROWS; r++) {
-        const i = c * ROWS + r
-        const x = (c - COLS / 2 + 0.5) * GAP
-        const z = (r - ROWS / 2 + 0.5) * GAP - 2   // shift grid toward camera
-        baseX[i] = x
-        baseZ[i] = z
-        pos[i * 3]     = x
-        pos[i * 3 + 1] = 0
-        pos[i * 3 + 2] = z
+    const SOURCES = [
+      { x: -halfW * 0.72, y:  halfH * 0.52, nextPulse: 0.0 },
+      { x: -halfW * 0.85, y:  0,             nextPulse: 0.6 },
+      { x: -halfW * 0.68, y: -halfH * 0.58, nextPulse: 1.2 },
+    ]
+    const PULSE_INTERVAL = 1.7
+    const RING_PARTICLES  = 56
+    const PARTICLE_SPEED  = 4.2
+
+    const MAX    = 900
+    const pX     = new Float32Array(MAX)
+    const pY     = new Float32Array(MAX)
+    const pVX    = new Float32Array(MAX)
+    const pVY    = new Float32Array(MAX)
+    const pLife  = new Float32Array(MAX)
+    const pState = new Uint8Array(MAX)   // 0=dead 1=travelling 2=absorbing
+
+    function findSlot(): number {
+      for (let i = 0; i < MAX; i++) if (pState[i] === 0) return i
+      return -1
+    }
+
+    function emitRing(sx: number, sy: number) {
+      for (let k = 0; k < RING_PARTICLES; k++) {
+        const slot = findSlot()
+        if (slot < 0) return
+        const angle = (k / RING_PARTICLES) * Math.PI * 2
+        pX[slot] = sx; pY[slot] = sy
+        pVX[slot] = Math.cos(angle) * PARTICLE_SPEED
+        pVY[slot] = Math.sin(angle) * PARTICLE_SPEED
+        pLife[slot] = 1.0
+        pState[slot] = 1
       }
     }
 
-    const colors = new Float32Array(COUNT * 3)
-    const DARK  = new THREE.Color('#1a1a18')
-    const WHITE = new THREE.Color('#9090880')
-    const GOLD  = new THREE.Color('#C8A86B')
-    const c     = new THREE.Color()
-
-    // init to dark
-    for (let i = 0; i < COUNT; i++) {
-      colors[i * 3]     = DARK.r
-      colors[i * 3 + 1] = DARK.g
-      colors[i * 3 + 2] = DARK.b
-    }
+    const gPos = new Float32Array(MAX * 3)
+    const gCol = new Float32Array(MAX * 3)
+    for (let i = 0; i < MAX; i++) gPos[i * 3 + 1] = 9999
 
     const geo = new THREE.BufferGeometry()
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
-    geo.setAttribute('color',    new THREE.BufferAttribute(colors, 3))
+    geo.setAttribute('position', new THREE.BufferAttribute(gPos, 3))
+    geo.setAttribute('color',    new THREE.BufferAttribute(gCol, 3))
 
-    // Round soft-glow sprite
-    const cv  = document.createElement('canvas')
-    cv.width  = cv.height = 64
-    const ctx  = cv.getContext('2d')!
-    const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32)
-    grad.addColorStop(0,    'rgba(255,255,255,1)')
-    grad.addColorStop(0.45, 'rgba(255,255,255,0.6)')
-    grad.addColorStop(1,    'rgba(255,255,255,0)')
-    ctx.fillStyle = grad
+    // Soft glow sprite
+    const cv = document.createElement('canvas')
+    cv.width = cv.height = 64
+    const ctx = cv.getContext('2d')!
+    const gr  = ctx.createRadialGradient(32, 32, 0, 32, 32, 30)
+    gr.addColorStop(0,   'rgba(255,255,255,1)')
+    gr.addColorStop(0.4, 'rgba(255,255,255,0.5)')
+    gr.addColorStop(1,   'rgba(255,255,255,0)')
+    ctx.fillStyle = gr
     ctx.fillRect(0, 0, 64, 64)
     const sprite = new THREE.CanvasTexture(cv)
 
     const mat = new THREE.PointsMaterial({
-      size: 0.12,
-      map: sprite,
-      vertexColors: true,
-      transparent: true,
-      opacity: 0,
-      sizeAttenuation: true,
-      depthWrite: false,
-      alphaTest: 0.005,
+      size: 0.09, map: sprite, vertexColors: true,
+      transparent: true, opacity: 1, sizeAttenuation: true,
+      depthWrite: false, blending: THREE.AdditiveBlending,
     })
-
     scene.add(new THREE.Points(geo, mat))
 
-    // ── Live params ──────────────────────────────────────────────────────────
-    const p = { amp: 0, speed: 0.45, mouseX: 0 }
+    // Source glow dots
+    const srcPos = new Float32Array(SOURCES.length * 3)
+    const srcCol = new Float32Array(SOURCES.length * 3)
+    SOURCES.forEach(({ x, y }, i) => {
+      srcPos[i * 3] = x; srcPos[i * 3 + 1] = y
+      srcCol[i * 3] = 1.0; srcCol[i * 3 + 1] = 0.88; srcCol[i * 3 + 2] = 0.55
+    })
+    const srcGeo = new THREE.BufferGeometry()
+    srcGeo.setAttribute('position', new THREE.BufferAttribute(srcPos, 3))
+    srcGeo.setAttribute('color',    new THREE.BufferAttribute(srcCol, 3))
+    const srcMat = new THREE.PointsMaterial({
+      size: 0.38, map: sprite, vertexColors: true,
+      transparent: true, opacity: 0, sizeAttenuation: true,
+      depthWrite: false, blending: THREE.AdditiveBlending,
+    })
+    scene.add(new THREE.Points(srcGeo, srcMat))
 
-    gsap.to(mat, { opacity: 0.9,  duration: 2.5, ease: 'power2.out', delay: 0.5 })
-    gsap.to(p,   { amp: 1.0,     duration: 3.5, ease: 'power3.out', delay: 0.5 })
+    // Absorption panel — thin glowing vertical line
+    const panelGeo = new THREE.PlaneGeometry(0.04, halfH * 2.2)
+    const panelMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color('#C8A86B'), transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+    })
+    const panelMesh = new THREE.Mesh(panelGeo, panelMat)
+    panelMesh.position.set(PANEL_X, 0, 0)
+    scene.add(panelMesh)
 
-    const onMouseMove = (e: MouseEvent) => {
-      p.mouseX = (e.clientX / window.innerWidth - 0.5) * 2
-    }
-    window.addEventListener('mousemove', onMouseMove)
+    gsap.to(srcMat,   { opacity: 0.75, duration: 1.8, ease: 'power2.out', delay: 0.4 })
+    gsap.to(panelMat, { opacity: 0.3,  duration: 2.2, ease: 'power2.out', delay: 1.0 })
 
-    // ── Render loop ──────────────────────────────────────────────────────────
+    const C_NOISE = new THREE.Color('#DEDAD2')
+    const C_ABS   = new THREE.Color('#C8A86B')
+    const C_DEAD  = new THREE.Color(0, 0, 0)
+    const c       = new THREE.Color()
+
     let rafId: number
-    const clock = new THREE.Clock()
+    let prevTime = performance.now()
 
     function tick() {
       rafId = requestAnimationFrame(tick)
-      const t   = clock.getElapsedTime() * p.speed
-      const A   = p.amp
+      const now = performance.now()
+      const dt  = Math.min((now - prevTime) / 1000, 0.05)
+      prevTime  = now
+      const t   = now / 1000
+
+      SOURCES.forEach((src) => {
+        if (t >= src.nextPulse) {
+          emitRing(src.x, src.y)
+          src.nextPulse = t + PULSE_INTERVAL
+        }
+      })
 
       const posAttr = geo.attributes.position as THREE.BufferAttribute
       const colAttr = geo.attributes.color    as THREE.BufferAttribute
 
-      for (let i = 0; i < COUNT; i++) {
-        const x = baseX[i]
-        const z = baseZ[i]
+      for (let i = 0; i < MAX; i++) {
+        if (pState[i] === 0) continue
 
-        // Two interfering plane waves → visible standing-wave ridge pattern
-        const w1 = Math.sin(x * 0.7 + t * 1.3)
-        const w2 = Math.sin(z * 0.55 + t * 0.9)
-        const w3 = Math.cos((x - z) * 0.4 + t * 0.6) * 0.5
+        if (pState[i] === 1) {
+          pX[i] += pVX[i] * dt
+          pY[i] += pVY[i] * dt
 
-        const y = A * (w1 * w2 + w3)
-        posAttr.setY(i, y)
+          if (pX[i] < -halfW - 0.5 || pX[i] > halfW + 0.5 ||
+              pY[i] < -halfH - 0.5 || pY[i] > halfH + 0.5) {
+            pState[i] = 0; posAttr.setXYZ(i, 0, 9999, 0); colAttr.setXYZ(i, 0, 0, 0)
+            continue
+          }
+          if (pX[i] >= PANEL_X) { pState[i] = 2 }
 
-        // Colour: dark → white → gold driven by height
-        const norm = (y + A * 1.5) / (A * 3 + 0.001)  // 0 (trough) → 1 (crest)
-        if (norm < 0.45) {
-          c.lerpColors(DARK, WHITE, norm / 0.45)
+          posAttr.setXYZ(i, pX[i], pY[i], 0)
+          colAttr.setXYZ(i, C_NOISE.r, C_NOISE.g, C_NOISE.b)
+
         } else {
-          c.lerpColors(WHITE, GOLD, (norm - 0.45) / 0.55)
+          const velDecay = Math.pow(0.04, dt)
+          pVX[i] *= velDecay; pVY[i] *= velDecay
+          pX[i]  += pVX[i] * dt; pY[i] += pVY[i] * dt
+          pLife[i] -= dt * 2.2
+
+          if (pLife[i] <= 0) {
+            pState[i] = 0; posAttr.setXYZ(i, 0, 9999, 0); colAttr.setXYZ(i, 0, 0, 0)
+            continue
+          }
+          posAttr.setXYZ(i, pX[i], pY[i], 0)
+          c.lerpColors(C_DEAD, C_ABS, pLife[i])
+          colAttr.setXYZ(i, c.r, c.g, c.b)
         }
-        colAttr.setXYZ(i, c.r, c.g, c.b)
       }
 
       posAttr.needsUpdate = true
       colAttr.needsUpdate = true
-
-      // Lateral camera drift following mouse
-      camera.position.x += (p.mouseX * 1.5 - camera.position.x) * 0.025
-      camera.lookAt(camera.position.x * 0.3, 0, -4)
-
+      panelMat.opacity = 0.25 + Math.sin(t * 1.8) * 0.08
       renderer.render(scene, camera)
     }
 
     tick()
 
-    // ── Resize ───────────────────────────────────────────────────────────────
     const onResize = () => {
       if (!el) return
       const w = el.clientWidth, h = el.clientHeight
-      camera.aspect = w / h
-      camera.updateProjectionMatrix()
-      renderer.setSize(w, h)
+      camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h)
     }
     window.addEventListener('resize', onResize)
 
     return () => {
       cancelAnimationFrame(rafId)
-      window.removeEventListener('mousemove', onMouseMove)
       window.removeEventListener('resize', onResize)
-      renderer.dispose()
-      geo.dispose()
-      mat.dispose()
-      sprite.dispose()
+      renderer.dispose(); geo.dispose(); mat.dispose(); sprite.dispose()
+      srcGeo.dispose(); srcMat.dispose(); panelGeo.dispose(); panelMat.dispose()
       if (el.contains(renderer.domElement)) el.removeChild(renderer.domElement)
     }
   }, [])
 
-  return (
-    <div ref={mountRef} className="absolute inset-0 pointer-events-none" aria-hidden="true" />
-  )
+  return <div ref={mountRef} className="absolute inset-0 pointer-events-none" aria-hidden="true" />
 }
