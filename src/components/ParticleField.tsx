@@ -45,12 +45,12 @@ export default function ParticleField() {
 
     const SOURCES = [
       { x: -halfW * 0.72, y:  halfH * 0.52, nextPulse: 0.0 },
-      { x: -halfW * 0.85, y:  0,             nextPulse: 0.6 },
-      { x: -halfW * 0.68, y: -halfH * 0.58, nextPulse: 1.2 },
+      { x: -halfW * 0.85, y:  0,             nextPulse: 0.9 },
+      { x: -halfW * 0.68, y: -halfH * 0.58, nextPulse: 1.8 },
     ]
-    const PULSE_INTERVAL = 1.7
-    const RING_PARTICLES  = 56
-    const PARTICLE_SPEED  = 4.2
+    const PULSE_INTERVAL = 2.8    // slower — rings breathe, not strobe
+    const RING_PARTICLES  = 28    // sparser rings
+    const PARTICLE_SPEED  = 2.0   // gentle drift
 
     const MAX    = 900
     const pX     = new Float32Array(MAX)
@@ -99,7 +99,7 @@ export default function ParticleField() {
     const sprite = new THREE.CanvasTexture(cv)
 
     const mat = new THREE.PointsMaterial({
-      size: 0.09, map: sprite, vertexColors: true,
+      size: 0.055, map: sprite, vertexColors: true,
       transparent: true, opacity: 1, sizeAttenuation: true,
       depthWrite: false, blending: THREE.AdditiveBlending,
     })
@@ -116,7 +116,7 @@ export default function ParticleField() {
     srcGeo.setAttribute('position', new THREE.BufferAttribute(srcPos, 3))
     srcGeo.setAttribute('color',    new THREE.BufferAttribute(srcCol, 3))
     const srcMat = new THREE.PointsMaterial({
-      size: 0.38, map: sprite, vertexColors: true,
+      size: 0.18, map: sprite, vertexColors: true,
       transparent: true, opacity: 0, sizeAttenuation: true,
       depthWrite: false, blending: THREE.AdditiveBlending,
     })
@@ -132,11 +132,11 @@ export default function ParticleField() {
     panelMesh.position.set(PANEL_X, 0, 0)
     scene.add(panelMesh)
 
-    gsap.to(srcMat,   { opacity: 0.75, duration: 1.8, ease: 'power2.out', delay: 0.4 })
-    gsap.to(panelMat, { opacity: 0.3,  duration: 2.2, ease: 'power2.out', delay: 1.0 })
+    gsap.to(srcMat,   { opacity: 0.35, duration: 2.5, ease: 'power2.out', delay: 0.6 })
+    gsap.to(panelMat, { opacity: 0.12, duration: 3.0, ease: 'power2.out', delay: 1.2 })
 
-    const C_NOISE = new THREE.Color('#DEDAD2')
-    const C_ABS   = new THREE.Color('#C8A86B')
+    const C_NOISE = new THREE.Color('#908C84')   // muted warm gray — understated
+    const C_ABS   = new THREE.Color('#A88A50')   // dimmer gold on absorption
     const C_DEAD  = new THREE.Color(0, 0, 0)
     const c       = new THREE.Color()
 
@@ -195,7 +195,7 @@ export default function ParticleField() {
 
       posAttr.needsUpdate = true
       colAttr.needsUpdate = true
-      panelMat.opacity = 0.25 + Math.sin(t * 1.8) * 0.08
+      panelMat.opacity = 0.08 + Math.sin(t * 1.8) * 0.04
       renderer.render(scene, camera)
     }
 
