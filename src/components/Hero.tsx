@@ -3,6 +3,7 @@
 import { useRef } from 'react'
 import Image from 'next/image'
 import { gsap, ScrollTrigger, useGSAP } from '@/lib/gsap'
+import ParticleField from '@/components/ParticleField'
 
 // Splits text into word spans; GSAP animates the inner .word-inner spans
 function SplitWords({ text, className }: { text: string; className?: string }) {
@@ -70,6 +71,9 @@ export default function Hero() {
       ref={containerRef}
       className="relative min-h-screen flex items-center bg-[#080808] overflow-hidden pt-24"
     >
+      {/* Three.js particle field — acoustic interference pattern */}
+      <ParticleField />
+
       {/* Warm ambient glow */}
       <div className="absolute top-1/2 right-[15%] w-[700px] h-[700px] rounded-full bg-[#C8A86B] opacity-[0.045] blur-[140px] pointer-events-none -translate-y-1/2" />
 

@@ -2,6 +2,7 @@
 
 import { useRef } from 'react'
 import { gsap, ScrollTrigger, useGSAP } from '@/lib/gsap'
+import ParticleField from '@/components/ParticleField'
 
 export default function QuoteCTA() {
   const sectionRef = useRef<HTMLElement>(null)
@@ -25,6 +26,9 @@ export default function QuoteCTA() {
       ref={sectionRef}
       className="relative py-36 lg:py-52 px-8 lg:px-16 bg-[#0C0C0C] border-t border-[rgba(255,255,255,0.05)] overflow-hidden"
     >
+      {/* Particles */}
+      <ParticleField />
+
       {/* Ambient glow */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[900px] h-[500px] bg-[#C8A86B] opacity-[0.04] blur-[150px] rounded-full pointer-events-none" />
 
