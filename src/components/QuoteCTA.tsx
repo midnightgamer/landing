@@ -9,12 +9,8 @@ export default function QuoteCTA() {
 
   useGSAP(
     () => {
-      gsap.from('.cta-content', {
-        y: 60,
-        opacity: 0,
-        duration: 1,
-        ease: 'power3.out',
-        immediateRender: false,
+      gsap.to('.cta-content', {
+        y: 0, opacity: 1, duration: 1, ease: 'power3.out',
         scrollTrigger: { trigger: '.cta-content', start: 'top 82%' },
       })
     },
@@ -33,7 +29,7 @@ export default function QuoteCTA() {
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[900px] h-[500px] bg-[#C8A86B] opacity-[0.04] blur-[150px] rounded-full pointer-events-none" />
 
       <div className="max-w-[1400px] mx-auto">
-        <div className="cta-content text-center">
+        <div className="cta-content scroll-hide text-center">
           {/* Eyebrow */}
           <div className="flex items-center justify-center gap-4 mb-7">
             <span className="w-8 h-px bg-[#C8A86B]" />

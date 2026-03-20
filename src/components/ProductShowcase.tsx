@@ -33,41 +33,38 @@ export default function ProductShowcase() {
 
   useGSAP(
     () => {
-      // Heading
-      gsap.from('.showcase-heading', {
-        y: 44,
-        opacity: 0,
-        duration: 0.85,
-        ease: 'power3.out',
-        immediateRender: false,
+      // Heading reveal (CSS scroll-hide sets opacity:0/translateY — GSAP animates TO visible)
+      gsap.to('.showcase-heading', {
+        y: 0, opacity: 1, duration: 0.9, ease: 'power3.out',
         scrollTrigger: { trigger: '.showcase-heading', start: 'top 85%' },
       })
 
-      // Each product card: image clip-path + text fade
       gsap.utils.toArray<HTMLElement>('.showcase-item').forEach((item) => {
-        const img = item.querySelector('.showcase-img')
-        const text = item.querySelector('.showcase-text')
+        const wrapper = item.querySelector<HTMLElement>('.showcase-img')
+        const inner   = wrapper?.querySelector<HTMLElement>('img')
+        const text    = item.querySelector('.showcase-text')
 
+        // Clip-path reveal on the image container
         gsap.fromTo(
-          img,
+          wrapper,
           { clipPath: 'inset(0 0 100% 0)' },
-          {
-            clipPath: 'inset(0 0 0% 0)',
-            duration: 1.15,
-            ease: 'power4.inOut',
-            immediateRender: false,
-            scrollTrigger: { trigger: item, start: 'top 78%' },
-          },
+          { clipPath: 'inset(0 0 0% 0)', duration: 1.1, ease: 'power4.inOut',
+            scrollTrigger: { trigger: item, start: 'top 80%' } },
         )
 
-        gsap.from(text, {
-          y: 24,
-          opacity: 0,
-          duration: 0.65,
-          ease: 'power3.out',
-          delay: 0.25,
-          immediateRender: false,
-          scrollTrigger: { trigger: item, start: 'top 78%' },
+        // Parallax on the inner image — moves up slower than container (depth illusion)
+        if (inner) {
+          gsap.set(inner, { scale: 1.18 })   // slightly oversized so movement stays in-bounds
+          gsap.to(inner, {
+            yPercent: -14, ease: 'none',
+            scrollTrigger: { trigger: wrapper, start: 'top bottom', end: 'bottom top', scrub: 1.5 },
+          })
+        }
+
+        // Text fade up
+        gsap.to(text, {
+          y: 0, opacity: 1, duration: 0.65, ease: 'power3.out', delay: 0.2,
+          scrollTrigger: { trigger: item, start: 'top 80%' },
         })
       })
     },
@@ -79,7 +76,7 @@ export default function ProductShowcase() {
       <div className="max-w-[1400px] mx-auto">
 
         {/* Section header */}
-        <div className="showcase-heading mb-16 lg:mb-24 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+        <div className="showcase-heading scroll-hide mb-16 lg:mb-24 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <h2 className="font-serif italic text-[clamp(2.4rem,4vw,4.2rem)] text-white leading-[1.1]">
             Engineered for<br />your space
           </h2>
@@ -100,13 +97,13 @@ export default function ProductShowcase() {
                   alt={p.alt}
                   fill
                   sizes="(max-width: 768px) 100vw, 33vw"
-                  className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+                  className="object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#080808]/55 via-transparent to-transparent" />
               </div>
 
               {/* Text */}
-              <div className="showcase-text">
+              <div className="showcase-text scroll-hide">
                 <span className="text-[#C8A86B] text-[11px] tracking-[0.22em] uppercase block mb-2">
                   {p.index}
                 </span>

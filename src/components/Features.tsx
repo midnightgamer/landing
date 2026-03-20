@@ -29,23 +29,22 @@ export default function Features() {
 
   useGSAP(
     () => {
-      gsap.from('.features-heading', {
-        y: 44,
-        opacity: 0,
-        duration: 0.85,
-        ease: 'power3.out',
-        immediateRender: false,
+      gsap.to('.features-heading', {
+        y: 0, opacity: 1, duration: 0.9, ease: 'power3.out',
         scrollTrigger: { trigger: '.features-heading', start: 'top 85%' },
       })
 
-      gsap.from('.feature-card', {
-        y: 50,
-        opacity: 0,
-        duration: 0.7,
-        stagger: 0.14,
-        ease: 'power3.out',
-        immediateRender: false,
+      gsap.to('.feature-card', {
+        y: 0, opacity: 1, duration: 0.7, stagger: 0.14, ease: 'power3.out',
         scrollTrigger: { trigger: '.features-grid', start: 'top 80%' },
+      })
+
+      // Subtle parallax on the icon in each card
+      gsap.utils.toArray<HTMLElement>('.feature-card').forEach((card) => {
+        gsap.to(card.querySelector('.feature-icon'), {
+          yPercent: -20, ease: 'none',
+          scrollTrigger: { trigger: card, start: 'top bottom', end: 'bottom top', scrub: 2 },
+        })
       })
     },
     { scope: sectionRef },
@@ -60,7 +59,7 @@ export default function Features() {
       <div className="max-w-[1400px] mx-auto">
 
         {/* Header */}
-        <div className="features-heading mb-20">
+        <div className="features-heading scroll-hide mb-20">
           <div className="flex items-center gap-3 mb-5">
             <span className="w-6 h-px bg-[#C8A86B]" />
             <span className="text-[#888880] text-[11px] tracking-[0.22em] uppercase">Why HertzOff</span>
@@ -75,9 +74,9 @@ export default function Features() {
           {features.map((f) => (
             <div
               key={f.index}
-              className="feature-card bg-[#0C0C0C] p-10 group hover:bg-[#111] transition-colors duration-300"
+              className="feature-card scroll-hide bg-[#0C0C0C] p-10 group hover:bg-[#111] transition-colors duration-300"
             >
-              <div className="text-[#C8A86B] text-3xl mb-9 transition-transform duration-300 group-hover:scale-110 origin-left">
+              <div className="text-[#C8A86B] text-3xl mb-9 feature-icon transition-transform duration-300 group-hover:scale-110 origin-left">
                 {f.icon}
               </div>
               <span className="text-[#888880] text-[11px] tracking-[0.22em] uppercase block mb-3">

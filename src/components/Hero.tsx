@@ -51,17 +51,26 @@ export default function Hero() {
         )
         .from(scrollInd, { opacity: 0, y: -8, duration: 0.5, ease: 'power2.out' }, '-=0.3')
 
-      // Subtle parallax on the product image while scrolling
+      // Hero image parallax on scroll — smooth scrub (1.5 = natural lag)
       gsap.to(image, {
-        yPercent: 12,
+        yPercent: 14,
         ease: 'none',
         scrollTrigger: {
           trigger: containerRef.current,
           start: 'top top',
           end: 'bottom top',
-          scrub: true,
+          scrub: 1.5,
         },
       })
+
+      // Badge parallaxes at a slightly different rate for depth
+      const badge = containerRef.current!.querySelector<HTMLElement>('.hero-badge')
+      if (badge) {
+        gsap.to(badge, {
+          yPercent: 22, ease: 'none',
+          scrollTrigger: { trigger: containerRef.current, start: 'top top', end: 'bottom top', scrub: 2 },
+        })
+      }
     },
     { scope: containerRef },
   )
@@ -143,7 +152,7 @@ export default function Hero() {
           </div>
 
           {/* Floating badge */}
-          <div className="absolute bottom-8 -left-4 lg:-left-8 bg-[#0F0F0F] border border-[rgba(255,255,255,0.1)] rounded-xl px-5 py-3.5 backdrop-blur-sm">
+          <div className="hero-badge absolute bottom-8 -left-4 lg:-left-8 bg-[#0F0F0F] border border-[rgba(255,255,255,0.1)] rounded-xl px-5 py-3.5 backdrop-blur-sm">
             <div className="text-[#C8A86B] text-xs tracking-widest uppercase mb-1">Studio Grade</div>
             <div className="text-white text-lg font-serif italic">Professional Series</div>
           </div>

@@ -29,23 +29,22 @@ export default function Audience() {
 
   useGSAP(
     () => {
-      gsap.from('.audience-heading', {
-        y: 44,
-        opacity: 0,
-        duration: 0.85,
-        ease: 'power3.out',
-        immediateRender: false,
+      gsap.to('.audience-heading', {
+        y: 0, opacity: 1, duration: 0.9, ease: 'power3.out',
         scrollTrigger: { trigger: '.audience-heading', start: 'top 85%' },
       })
 
-      gsap.from('.audience-card', {
-        y: 50,
-        opacity: 0,
-        duration: 0.7,
-        stagger: 0.14,
-        ease: 'power3.out',
-        immediateRender: false,
+      gsap.to('.audience-card', {
+        y: 0, opacity: 1, duration: 0.7, stagger: 0.14, ease: 'power3.out',
         scrollTrigger: { trigger: '.audience-grid', start: 'top 80%' },
+      })
+
+      // Each card scrolls at a slightly different speed for depth
+      gsap.utils.toArray<HTMLElement>('.audience-card').forEach((card, i) => {
+        gsap.to(card, {
+          y: -20 - i * 8, ease: 'none',
+          scrollTrigger: { trigger: '.audience-grid', start: 'top bottom', end: 'bottom top', scrub: 1.5 + i * 0.3 },
+        })
       })
     },
     { scope: sectionRef },
@@ -60,7 +59,7 @@ export default function Audience() {
       <div className="max-w-[1400px] mx-auto">
 
         {/* Header */}
-        <div className="audience-heading mb-20">
+        <div className="audience-heading scroll-hide mb-20">
           <div className="flex items-center gap-3 mb-5">
             <span className="w-6 h-px bg-[#C8A86B]" />
             <span className="text-[#888880] text-[11px] tracking-[0.22em] uppercase">Built for</span>
@@ -75,7 +74,7 @@ export default function Audience() {
           {audiences.map((a) => (
             <div
               key={a.tag}
-              className="audience-card border border-[rgba(255,255,255,0.08)] rounded-2xl p-8 lg:p-10 hover:border-[rgba(200,168,107,0.35)] transition-colors duration-300 group flex flex-col"
+              className="audience-card scroll-hide border border-[rgba(255,255,255,0.08)] rounded-2xl p-8 lg:p-10 hover:border-[rgba(200,168,107,0.35)] transition-colors duration-300 group flex flex-col"
             >
               {/* Tag pill */}
               <div className="inline-flex self-start text-[#C8A86B] text-[11px] tracking-[0.2em] uppercase border border-[rgba(200,168,107,0.3)] rounded-full px-3 py-1 mb-8">

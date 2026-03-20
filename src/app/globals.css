@@ -43,6 +43,14 @@ body {
   border-radius: 2px;
 }
 
+/* Scroll-reveal initial state — set via CSS so it's hidden before JS runs,
+   eliminating the flash where content appears then jumps to opacity:0 */
+.scroll-hide {
+  opacity: 0;
+  transform: translateY(24px);
+  will-change: opacity, transform;
+}
+
 /* Marquee */
 @keyframes marquee {
   from { transform: translateX(0); }
