@@ -41,13 +41,13 @@ export default function QuoteCTA() {
 
           {/* Headline */}
           <h2 className="font-serif italic text-[clamp(2.8rem,5.5vw,6rem)] text-white leading-[1.08] mb-6">
-            Let's build your<br />perfect acoustic space.
+            Your room has been<br />fighting you long enough.
           </h2>
 
           {/* Sub */}
           <p className="text-[#888880] text-lg max-w-lg mx-auto mb-12 leading-relaxed">
-            Tell us about your space and we'll put together a custom panel
-            recommendation and quote — no obligation.
+            Tell us about your space. We'll tell you exactly what it needs —
+            custom panel recommendation and quote, no obligation.
           </p>
 
           {/* Actions */}

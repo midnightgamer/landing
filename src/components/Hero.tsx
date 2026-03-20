@@ -94,7 +94,7 @@ export default function Hero() {
           <div className="hero-label flex items-center gap-3 mb-8">
             <span className="block w-6 h-px bg-[#C8A86B]" />
             <span className="text-[#888880] text-[11px] tracking-[0.22em] uppercase font-sans">
-              Professional Acoustic Panels
+              When the room is the problem
             </span>
           </div>
 
@@ -116,8 +116,9 @@ export default function Hero() {
 
           {/* Sub copy */}
           <p className="hero-sub text-[#888880] text-base lg:text-[1.05rem] leading-relaxed max-w-[420px] mb-10">
-            Precision-engineered acoustic panels that silence the room — without
-            compromising how it looks, feels, or functions.
+            Every hollow take. Every echo-soaked call. Every recording ruined by
+            a room that doesn't know how to behave. HertzOff fixes the room —
+            without touching what makes it yours.
           </p>
 
           {/* CTAs */}
@@ -130,7 +131,7 @@ export default function Hero() {
               <span className="transition-transform duration-200 group-hover:translate-x-1">→</span>
             </a>
             <a href="#products" className="text-[#888880] text-sm hover:text-white transition-colors duration-200">
-              See the panels ↓
+              What's killing your sound ↓
             </a>
           </div>
         </div>

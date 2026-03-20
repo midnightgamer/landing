@@ -10,21 +10,21 @@ const products = [
     alt: 'HertzOff Studio Series panel',
     index: '01',
     title: 'Studio Series',
-    desc: 'Maximum absorption for critical listening environments. Flat response, zero coloration.',
+    desc: 'The mic hears everything. Now the only thing it hears is you.',
   },
   {
     src: '/file_006.png',
     alt: 'HertzOff Podcast Edition panel',
     index: '02',
     title: 'Podcast Edition',
-    desc: 'Clean, present sound without cluttering your on-camera setup.',
+    desc: 'Your audience came for your voice. Not your room.',
   },
   {
     src: '/file_007.png',
     alt: 'HertzOff Home Office panel',
     index: '03',
     title: 'Home Office',
-    desc: 'Crystal-clear calls and deep focus, day after day.',
+    desc: 'Calls that sound like a studio. A space that still looks like home.',
   },
 ]
 
@@ -78,11 +78,11 @@ export default function ProductShowcase() {
         {/* Section header */}
         <div className="showcase-heading scroll-hide mb-16 lg:mb-24 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <h2 className="font-serif italic text-[clamp(2.4rem,4vw,4.2rem)] text-white leading-[1.1]">
-            Engineered for<br />your space
+            Built for the room<br />that's been holding you back.
           </h2>
           <p className="text-[#888880] text-base max-w-[360px] leading-relaxed">
-            Every panel in the HertzOff line is designed to perform — in the studio,
-            at the desk, or on camera.
+            Three collections, one purpose — a room that finally works with you
+            instead of against you.
           </p>
         </div>
 

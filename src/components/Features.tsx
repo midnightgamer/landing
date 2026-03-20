@@ -7,20 +7,20 @@ const features = [
   {
     index: '01',
     icon: '◎',
-    title: 'Precision Sound Absorption',
-    desc: 'Engineered NRC ratings above 0.90 across the critical frequency range — eliminating bass buildup, flutter echo, and high-frequency harshness.',
+    title: 'The frequencies that were ruining your work',
+    desc: 'NRC ratings above 0.90 across the critical range — bass buildup, flutter echo, high-frequency harshness. The acoustic problems you\'ve been blaming on your gear.',
   },
   {
     index: '02',
     icon: '◈',
-    title: 'Premium Materials',
-    desc: "Class A fire-rated acoustic core wrapped in hand-selected fabric. Built to last and crafted to impress — whether or not anyone knows what they're looking at.",
+    title: 'Looks like it belongs. Works harder than it looks.',
+    desc: 'Class A fire-rated acoustic core, hand-selected fabric. Built to last in spaces people live and work in — not hidden in a corner because it looks like treatment.',
   },
   {
     index: '03',
     icon: '◇',
-    title: 'Invisible in the Room',
-    desc: 'Sleek profiles that disappear into any interior. HertzOff panels don\'t broadcast "acoustic treatment" — they just make every room perform.',
+    title: 'Nobody notices it. Everyone notices the difference.',
+    desc: "Profiles that disappear into any interior. Your guests won't ask about the panels — they'll just wonder why the room sounds so good.",
   },
 ]
 
@@ -65,7 +65,7 @@ export default function Features() {
             <span className="text-[#888880] text-[11px] tracking-[0.22em] uppercase">Why HertzOff</span>
           </div>
           <h2 className="font-serif italic text-[clamp(2.4rem,4vw,4.2rem)] text-white leading-[1.1] max-w-2xl">
-            Everything you need.<br />Nothing you don't.
+            What the room<br />was missing.
           </h2>
         </div>
 

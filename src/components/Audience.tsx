@@ -6,20 +6,20 @@ import { gsap, ScrollTrigger, useGSAP } from '@/lib/gsap'
 const audiences = [
   {
     tag: 'Recording Studios',
-    headline: 'Mix in a room that tells the truth.',
-    body: 'Flat frequency response, controlled early reflections, zero coloration. HertzOff gives studios the acoustic foundation they need to make decisions they can trust.',
+    headline: 'You\'ve blamed the gear. It was the room.',
+    body: 'Every mix that didn\'t translate. Every decision you second-guessed. The room was lying to you. HertzOff gives you a foundation where what you hear is what you get — every single time.',
     stat: { value: 'NRC 0.95', label: 'Noise Reduction Coefficient' },
   },
   {
     tag: 'Podcasters',
-    headline: 'Your voice, clean and present.',
-    body: 'No more boxy rooms or echo-laden recordings. HertzOff panels absorb room noise without boxing out your sound — so your audience hears you, not the room.',
+    headline: 'Stop fighting your own room on every take.',
+    body: 'The flutter. The hollow ring. The reverb tail that makes you sound like you\'re recording in a bathroom. HertzOff absorbs what the room does wrong — so all that\'s left is you.',
     stat: { value: '−12 dB', label: 'RT60 Reduction (typical)' },
   },
   {
     tag: 'Home Offices',
-    headline: 'Focus in. Block the world out.',
-    body: "Whether it's noisy calls or distracting echoes, HertzOff brings acoustic control to your workspace — discreetly, without ruining your aesthetic.",
+    headline: 'Your workspace has been undermining you.',
+    body: 'Every echoey presentation. Every call where someone asked you to repeat yourself. Your room was the problem. HertzOff fixes that quietly, invisibly, permanently.',
     stat: { value: 'Class A', label: 'Fire Safety Rating' },
   },
 ]
@@ -65,7 +65,7 @@ export default function Audience() {
             <span className="text-[#888880] text-[11px] tracking-[0.22em] uppercase">Built for</span>
           </div>
           <h2 className="font-serif italic text-[clamp(2.4rem,4vw,4.2rem)] text-white leading-[1.1]">
-            Who uses HertzOff
+            Sound familiar?
           </h2>
         </div>
 
