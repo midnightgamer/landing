@@ -1,221 +1,200 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import * as THREE from 'three'
-import { gsap } from '@/lib/gsap'
 
 /**
- * "Sound Absorption" — product-narrative particle system.
+ * Acoustic Wave Visualization
  *
- * Three sound sources on the left fire concentric ring-waves of particles.
- * A thin absorption panel sits at PANEL_X. Particles that cross it
- * rapidly decelerate, shift warm-white → gold, and vanish.
+ * Expanding circular wavefronts travel from a source on the left.
+ * They hit an absorption panel at the center:
+ *   – 80 % absorbed  → panel glows on impact
+ *   – 20 % transmitted → smaller, dimmer arcs continue from the panel rightward
  *
- * LEFT  = chaotic noise rings (raw sound)
- * PANEL = the HertzOff surface (thin glowing line)
- * RIGHT = silence (product image sits here, clean)
- *
- * Additive blending: overlapping rings glow brighter naturally.
+ * Three spawn streams at different intervals simulate "multiple wavelengths".
  */
+
+interface Wave {
+  id: number
+  radius: number
+  speed: number        // px / s at current canvas width
+  baseOpacity: number
+  width: number        // stroke lineWidth
+  hue: number          // left-side color (blue range)
+  panelHit: boolean    // have we spawned the right-side arc yet?
+}
+
+interface Flash {
+  t: number            // timestamp of impact (ms)
+  opacity: number      // starting opacity
+}
+
+let _nextId = 0
+
 export default function ParticleField() {
-  const mountRef = useRef<HTMLDivElement>(null)
+  const canvasRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
-    const el = mountRef.current
-    if (!el) return
+    const canvas = canvasRef.current!
+    const ctx = canvas.getContext('2d')!
 
-    const W = el.clientWidth
-    const H = el.clientHeight
+    let animId: number
+    const waves: Wave[] = []
+    const flashes: Flash[] = []
 
-    const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: false })
-    renderer.setSize(W, H)
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
-    renderer.setClearColor(0x000000, 0)
-    el.appendChild(renderer.domElement)
-
-    const camera = new THREE.PerspectiveCamera(60, W / H, 0.1, 100)
-    camera.position.set(0, 0, 8)
-    const scene = new THREE.Scene()
-
-    // World extents at z = 0
-    const halfH = 8 * Math.tan((60 / 2) * (Math.PI / 180))
-    const halfW = halfH * (W / H)
-
-    const PANEL_X = halfW * 0.1
-
-    const SOURCES = [
-      { x: -halfW * 0.72, y:  halfH * 0.52, nextPulse: 0.0 },
-      { x: -halfW * 0.85, y:  0,             nextPulse: 0.9 },
-      { x: -halfW * 0.68, y: -halfH * 0.58, nextPulse: 1.8 },
+    // Three spawn streams: fast / medium / slow  →  sense of multiple wavelengths
+    const STREAMS = [
+      { interval: 850,  speedMul: 1.00 },
+      { interval: 1500, speedMul: 0.72 },
+      { interval: 2400, speedMul: 0.52 },
     ]
-    const PULSE_INTERVAL = 2.8    // slower — rings breathe, not strobe
-    const RING_PARTICLES  = 28    // sparser rings
-    const PARTICLE_SPEED  = 2.0   // gentle drift
+    const lastSpawn = STREAMS.map(() => -9999)
+    let prevTime = 0
 
-    const MAX    = 900
-    const pX     = new Float32Array(MAX)
-    const pY     = new Float32Array(MAX)
-    const pVX    = new Float32Array(MAX)
-    const pVY    = new Float32Array(MAX)
-    const pLife  = new Float32Array(MAX)
-    const pState = new Uint8Array(MAX)   // 0=dead 1=travelling 2=absorbing
+    /* ── resize ── */
+    function resize() {
+      const dpr = window.devicePixelRatio || 1
+      const rect = canvas.getBoundingClientRect()
+      canvas.width  = rect.width  * dpr
+      canvas.height = rect.height * dpr
+    }
+    resize()
+    const ro = new ResizeObserver(resize)
+    ro.observe(canvas)
 
-    function findSlot(): number {
-      for (let i = 0; i < MAX; i++) if (pState[i] === 0) return i
-      return -1
+    /* ── spawn ── */
+    function spawn(speedMul: number) {
+      waves.push({
+        id: _nextId++,
+        radius: 0,
+        speed: canvas.offsetWidth * (0.11 + Math.random() * 0.03) * speedMul,
+        baseOpacity: 0.42 + Math.random() * 0.28,
+        width: 0.8 + Math.random() * 0.9,
+        hue: 195 + Math.random() * 25,
+        panelHit: false,
+      })
     }
 
-    function emitRing(sx: number, sy: number) {
-      for (let k = 0; k < RING_PARTICLES; k++) {
-        const slot = findSlot()
-        if (slot < 0) return
-        const angle = (k / RING_PARTICLES) * Math.PI * 2
-        pX[slot] = sx; pY[slot] = sy
-        pVX[slot] = Math.cos(angle) * PARTICLE_SPEED
-        pVY[slot] = Math.sin(angle) * PARTICLE_SPEED
-        pLife[slot] = 1.0
-        pState[slot] = 1
-      }
-    }
+    /* ── main loop ── */
+    function draw(now: number) {
+      if (!prevTime) prevTime = now
+      const dt = Math.min((now - prevTime) / 1000, 0.05)
+      prevTime = now
 
-    const gPos = new Float32Array(MAX * 3)
-    const gCol = new Float32Array(MAX * 3)
-    for (let i = 0; i < MAX; i++) gPos[i * 3 + 1] = 9999
+      const dpr  = window.devicePixelRatio || 1
+      const W    = canvas.width  / dpr
+      const H    = canvas.height / dpr
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      ctx.clearRect(0, 0, W, H)
 
-    const geo = new THREE.BufferGeometry()
-    geo.setAttribute('position', new THREE.BufferAttribute(gPos, 3))
-    geo.setAttribute('color',    new THREE.BufferAttribute(gCol, 3))
+      /* geometry */
+      const srcX   = W * 0.04    // sound source — left edge
+      const srcY   = H * 0.50
+      const panelX = W * 0.50    // absorption panel — center
+      const dist   = panelX - srcX
 
-    // Soft glow sprite
-    const cv = document.createElement('canvas')
-    cv.width = cv.height = 64
-    const ctx = cv.getContext('2d')!
-    const gr  = ctx.createRadialGradient(32, 32, 0, 32, 32, 30)
-    gr.addColorStop(0,   'rgba(255,255,255,1)')
-    gr.addColorStop(0.4, 'rgba(255,255,255,0.5)')
-    gr.addColorStop(1,   'rgba(255,255,255,0)')
-    ctx.fillStyle = gr
-    ctx.fillRect(0, 0, 64, 64)
-    const sprite = new THREE.CanvasTexture(cv)
-
-    const mat = new THREE.PointsMaterial({
-      size: 0.055, map: sprite, vertexColors: true,
-      transparent: true, opacity: 1, sizeAttenuation: true,
-      depthWrite: false, blending: THREE.AdditiveBlending,
-    })
-    scene.add(new THREE.Points(geo, mat))
-
-    // Source glow dots
-    const srcPos = new Float32Array(SOURCES.length * 3)
-    const srcCol = new Float32Array(SOURCES.length * 3)
-    SOURCES.forEach(({ x, y }, i) => {
-      srcPos[i * 3] = x; srcPos[i * 3 + 1] = y
-      srcCol[i * 3] = 1.0; srcCol[i * 3 + 1] = 0.88; srcCol[i * 3 + 2] = 0.55
-    })
-    const srcGeo = new THREE.BufferGeometry()
-    srcGeo.setAttribute('position', new THREE.BufferAttribute(srcPos, 3))
-    srcGeo.setAttribute('color',    new THREE.BufferAttribute(srcCol, 3))
-    const srcMat = new THREE.PointsMaterial({
-      size: 0.18, map: sprite, vertexColors: true,
-      transparent: true, opacity: 0, sizeAttenuation: true,
-      depthWrite: false, blending: THREE.AdditiveBlending,
-    })
-    scene.add(new THREE.Points(srcGeo, srcMat))
-
-    // Absorption panel — thin glowing vertical line
-    const panelGeo = new THREE.PlaneGeometry(0.04, halfH * 2.2)
-    const panelMat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color('#C8A86B'), transparent: true, opacity: 0,
-      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
-    })
-    const panelMesh = new THREE.Mesh(panelGeo, panelMat)
-    panelMesh.position.set(PANEL_X, 0, 0)
-    scene.add(panelMesh)
-
-    gsap.to(srcMat,   { opacity: 0.35, duration: 2.5, ease: 'power2.out', delay: 0.6 })
-    gsap.to(panelMat, { opacity: 0.12, duration: 3.0, ease: 'power2.out', delay: 1.2 })
-
-    const C_NOISE = new THREE.Color('#908C84')   // muted warm gray — understated
-    const C_ABS   = new THREE.Color('#A88A50')   // dimmer gold on absorption
-    const C_DEAD  = new THREE.Color(0, 0, 0)
-    const c       = new THREE.Color()
-
-    let rafId: number
-    let prevTime = performance.now()
-
-    function tick() {
-      rafId = requestAnimationFrame(tick)
-      const now = performance.now()
-      const dt  = Math.min((now - prevTime) / 1000, 0.05)
-      prevTime  = now
-      const t   = now / 1000
-
-      SOURCES.forEach((src) => {
-        if (t >= src.nextPulse) {
-          emitRing(src.x, src.y)
-          src.nextPulse = t + PULSE_INTERVAL
+      /* spawn waves */
+      STREAMS.forEach(({ interval, speedMul }, i) => {
+        if (now - lastSpawn[i] > interval) {
+          spawn(speedMul)
+          lastSpawn[i] = now
         }
       })
 
-      const posAttr = geo.attributes.position as THREE.BufferAttribute
-      const colAttr = geo.attributes.color    as THREE.BufferAttribute
+      /* ── panel glow (base) ── */
+      let panelAlpha = 0.20
+      // boost alpha for active flashes
+      flashes.forEach((f, fi) => {
+        const age = (now - f.t) / 400          // fade over 400 ms
+        if (age > 1) { flashes.splice(fi, 1); return }
+        panelAlpha = Math.max(panelAlpha, f.opacity * (1 - age))
+      })
 
-      for (let i = 0; i < MAX; i++) {
-        if (pState[i] === 0) continue
+      const pg = ctx.createLinearGradient(0, 0, 0, H)
+      pg.addColorStop(0,   `rgba(200,168,107,0)`)
+      pg.addColorStop(0.15,`rgba(200,168,107,${panelAlpha * 0.4})`)
+      pg.addColorStop(0.5, `rgba(200,168,107,${panelAlpha})`)
+      pg.addColorStop(0.85,`rgba(200,168,107,${panelAlpha * 0.4})`)
+      pg.addColorStop(1,   `rgba(200,168,107,0)`)
 
-        if (pState[i] === 1) {
-          pX[i] += pVX[i] * dt
-          pY[i] += pVY[i] * dt
+      ctx.save()
+      ctx.strokeStyle = pg
+      ctx.lineWidth = 1.5
+      ctx.beginPath()
+      ctx.moveTo(panelX, H * 0.04)
+      ctx.lineTo(panelX, H * 0.96)
+      ctx.stroke()
+      ctx.restore()
 
-          if (pX[i] < -halfW - 0.5 || pX[i] > halfW + 0.5 ||
-              pY[i] < -halfH - 0.5 || pY[i] > halfH + 0.5) {
-            pState[i] = 0; posAttr.setXYZ(i, 0, 9999, 0); colAttr.setXYZ(i, 0, 0, 0)
-            continue
+      /* ── waves ── */
+      const maxR = dist + H * 1.1
+
+      for (let i = waves.length - 1; i >= 0; i--) {
+        const w = waves[i]
+        w.radius += w.speed * dt
+
+        if (w.radius > maxR) { waves.splice(i, 1); continue }
+
+        const r = w.radius
+        // opacity fades as wave expands (energy spreads over longer wavefront)
+        const leftFade  = Math.max(0, 1 - r / (dist + H * 0.55))
+        const leftAlpha = w.baseOpacity * leftFade
+
+        /* ── LEFT arc — blue/white, clipped to x < panelX ── */
+        ctx.save()
+        ctx.beginPath()
+        ctx.rect(0, 0, panelX - 0.5, H)
+        ctx.clip()
+
+        ctx.strokeStyle = `hsla(${w.hue}, 72%, 74%, ${leftAlpha})`
+        ctx.lineWidth   = w.width
+        ctx.beginPath()
+        ctx.arc(srcX, srcY, r, 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.restore()
+
+        /* ── RIGHT arc — 20 % transmitted, clipped to x > panelX ── */
+        if (r > dist) {
+          // Record panel impact on first crossing
+          if (!w.panelHit) {
+            w.panelHit = true
+            flashes.push({ t: now, opacity: w.baseOpacity * 0.75 })
           }
-          if (pX[i] >= PANEL_X) { pState[i] = 2 }
 
-          posAttr.setXYZ(i, pX[i], pY[i], 0)
-          colAttr.setXYZ(i, C_NOISE.r, C_NOISE.g, C_NOISE.b)
+          const rightR    = r - dist
+          const rightFade = Math.max(0, 1 - rightR / (H * 0.85))
+          const rightAlpha = w.baseOpacity * 0.18 * rightFade  // 20 % through
 
-        } else {
-          const velDecay = Math.pow(0.04, dt)
-          pVX[i] *= velDecay; pVY[i] *= velDecay
-          pX[i]  += pVX[i] * dt; pY[i] += pVY[i] * dt
-          pLife[i] -= dt * 2.2
+          ctx.save()
+          ctx.beginPath()
+          ctx.rect(panelX + 0.5, 0, W - panelX, H)
+          ctx.clip()
 
-          if (pLife[i] <= 0) {
-            pState[i] = 0; posAttr.setXYZ(i, 0, 9999, 0); colAttr.setXYZ(i, 0, 0, 0)
-            continue
-          }
-          posAttr.setXYZ(i, pX[i], pY[i], 0)
-          c.lerpColors(C_DEAD, C_ABS, pLife[i])
-          colAttr.setXYZ(i, c.r, c.g, c.b)
+          ctx.strokeStyle = `hsla(38, 60%, 62%, ${rightAlpha})`
+          ctx.lineWidth   = w.width * 0.65
+          ctx.beginPath()
+          // Arc emanates FROM the panel (physically: panel becomes secondary source)
+          ctx.arc(panelX, srcY, rightR, 0, Math.PI * 2)
+          ctx.stroke()
+          ctx.restore()
         }
       }
 
-      posAttr.needsUpdate = true
-      colAttr.needsUpdate = true
-      panelMat.opacity = 0.08 + Math.sin(t * 1.8) * 0.04
-      renderer.render(scene, camera)
+      animId = requestAnimationFrame(draw)
     }
 
-    tick()
-
-    const onResize = () => {
-      if (!el) return
-      const w = el.clientWidth, h = el.clientHeight
-      camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h)
-    }
-    window.addEventListener('resize', onResize)
+    animId = requestAnimationFrame(draw)
 
     return () => {
-      cancelAnimationFrame(rafId)
-      window.removeEventListener('resize', onResize)
-      renderer.dispose(); geo.dispose(); mat.dispose(); sprite.dispose()
-      srcGeo.dispose(); srcMat.dispose(); panelGeo.dispose(); panelMat.dispose()
-      if (el.contains(renderer.domElement)) el.removeChild(renderer.domElement)
+      cancelAnimationFrame(animId)
+      ro.disconnect()
     }
   }, [])
 
-  return <div ref={mountRef} className="absolute inset-0 pointer-events-none" aria-hidden="true" />
+  return (
+    <canvas
+      ref={canvasRef}
+      className="absolute inset-0 w-full h-full pointer-events-none"
+      style={{ opacity: 0.55 }}
+    />
+  )
 }
